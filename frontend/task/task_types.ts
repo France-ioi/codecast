@@ -140,7 +140,7 @@ export interface QuickalgoTaskGridInfosNotLevelDependent {
     codeHelpAdditionalContext?: string,
     showIfMutator?: boolean,
     tutorial?: boolean,
-    aiProtection: AIProtectionOptions,
+    aiProtection?: AIProtectionOptions,
 }
 
 export interface QuickalgoTaskGridInfos extends QuickalgoTaskGridInfosNotLevelDependent {
