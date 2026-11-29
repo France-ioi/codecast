@@ -56,13 +56,15 @@ class TaskSubmissionExecutor {
 
     *afterExecution(result: TaskSubmissionResultPayload) {
         log.getLogger('tests').debug('After execution', result);
-        if (this.afterExecutionCallback) {
-            this.afterExecutionCallback(result);
-            this.afterExecutionCallback = null;
+        const state = yield* appSelect();
+        if ('background' === state.environment) {
+            if (this.afterExecutionCallback) {
+                this.afterExecutionCallback(result);
+                this.afterExecutionCallback = null;
+            }
             return;
         }
 
-        const state = yield* appSelect();
         let currentSubmissionId = state.submission.currentSubmissionId;
         const level = state.task.currentLevel;
         const answer = selectAnswer(state);
@@ -174,7 +176,7 @@ class TaskSubmissionExecutor {
         }
     }
 
-    *makeBackgroundExecution(level: TaskLevelName, testId: number, answer: TaskAnswer) {
+    *makeBackgroundExecution(level: TaskLevelName, testId: number, answer: TaskAnswer, useCache: boolean = true) {
         const backgroundStore = Codecast.environments['background'].store;
         const state = yield* appSelect();
         const task = state.task.currentTask;
@@ -205,7 +207,7 @@ class TaskSubmissionExecutor {
             }
 
             throw new Error('Background execution returned no result');
-        });
+        }, useCache);
     }
 
     *executeWithCaching(answerParameters: any[], execute: () => Generator<any>, useCache: boolean = false) {
@@ -347,7 +349,7 @@ class TaskSubmissionExecutor {
 
     *gradeAnswerClient(parameters: PlatformTaskGradingParameters): Generator<any, PlatformTaskGradingResult, any> {
         log.getLogger('tests').debug('[Tests] Client grade answer', parameters);
-        const {level, answer} = parameters;
+        const {level, answer, useCache = true} = parameters;
         const state = yield* appSelect();
         const environment = state.environment;
         let lastMessage = null;
@@ -366,7 +368,7 @@ class TaskSubmissionExecutor {
                 yield* delay(0);
             }
             log.getLogger('tests').debug('[Tests] Start new execution grading for test', testIndex);
-            const payload: TaskSubmissionResultPayload = yield this.makeBackgroundExecution(level, testIndex, answer);
+            const payload: TaskSubmissionResultPayload = yield this.makeBackgroundExecution(level, testIndex, answer, useCache);
             log.getLogger('tests').debug('[Tests] End execution grading, result=', payload);
             if ('main' === environment) {
                 yield* delay(0);
