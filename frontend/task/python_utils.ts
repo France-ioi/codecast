@@ -181,9 +181,12 @@ export const pythonForbidden = function (code, includeBlocks: QuickalgoTaskInclu
 
     code = code2;
 
-    // exec and eval are forbidden anyway
+    // exec, eval and jseval are forbidden anyway
     if (/(^|\W)exec\((\W|$)/.exec(code)) {
         return 'exec';
+    }
+    if (/(^|\W)jseval(\W|$)/.exec(code)) {
+        return 'jseval';
     }
     if (/(^|\W)eval\((\W|$)/.exec(code)) {
         return 'eval';
