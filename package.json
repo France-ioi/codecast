@@ -17,6 +17,7 @@
     "url": "https://github.com/France-ioi/codecast/issues"
   },
   "scripts": {
+    "test": "tsx --test 'frontend/**/*.spec.ts'",
     "dev": "nodemon --mode development --watch backend --ext ts,json --exec 'yarn tsx backend/server.ts'",
     "start": "NODE_ENV=production nodemon --mode production --watch backend --ext ts,json --exec 'yarn tsx backend/server.ts'",
     "build": "rm -rf build/* && MODERN=1 vite build --mode production",
