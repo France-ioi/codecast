@@ -1,12 +1,3 @@
-/*
-pythonCount: returns number of Blockly blocks corresponding to some Python code.
-
-Patterns are stored in pythonCountPatterns, tried in the order of the list;
-block: false means a pattern doesn't count towards the block number if matched.
-
-Codecast note: this module comes from https://github.com/France-ioi/bebras-modules/blob/master/pemFioi/pythonCount-1.0.js
-*/
-
 import {getAvailableModules} from "./utils";
 import {getContextBlocksDataSelector} from "./blocks/blocks";
 import {AppStore} from "../store";
@@ -17,6 +8,7 @@ import {BlockType} from './blocks/block_types';
 import {pythonBlocksList, pythonNotionsToBlocks} from './blocks/python_blocks';
 import {Document, TextDocument} from '../buffers/buffer_types';
 import {documentToString} from '../buffers/document';
+import {pythonCount} from './python_count';
 import {getMessage, getMessageChoices} from '../lang/messages';
 
 const pythonSpecialKeywordMessageKeys: Record<string, string> = {
@@ -34,60 +26,6 @@ export function pythonSpecialKeywordName(key: string): string {
         return getMessage(messageKey).toString();
     }
     return key;
-}
-
-const pythonCountPatterns = [
-    // Comments
-    {pattern: /^#[^\n\r]+/, block: false},
-
-    // Special syntax
-    {pattern: /^from\s+\w+\s+import\s+[^\n\r]/, block: false}, // from robot import *
-    {pattern: /^import\s+[^\n\r]+/, block: false}, // import x, y, z
-    {pattern: /^for\s+\w+\s+in\s+range/, block: false}, // for i in range(5): is only one block; it's a bit tricky
-    {pattern: /^def\s[^:]+:/, block: true}, // for i in range(5): is only one block; it's a bit tricky
-
-    {pattern: /^\d+\.\d*/, block: true},
-    {pattern: /^\w+/, block: true},
-
-    // Strings
-    {pattern: /^'''(?:[^\\']|\\.|'[^']|'[^'])*'''/, block: true},
-    {pattern: /^'(?:[^\\']|\\.)*'/, block: true},
-    {pattern: /^"""(?:[^\\"]|\\.|"[^"]|""[^"])*"""/, block: true},
-    {pattern: /^"(?:[^\\"]|\\.)*"/, block: true},
-
-    // Operators
-    {pattern: /^[+*\/%=!<>&|^~]+/, block: true},
-
-    // Separators
-    {pattern: /^[\s\(\),:]+/, block: false}
-];
-
-function pythonCount(text) {
-    if (null === text) {
-        return 0;
-    }
-
-    let remainingText = text;
-    let nbBlocks = 0;
-    while (remainingText != '') {
-        let found = false;
-        for (let i = 0; i < pythonCountPatterns.length; i++) {
-            let patternInfo = pythonCountPatterns[i];
-            let match = patternInfo.pattern.exec(remainingText);
-            if (match) {
-                if (patternInfo.block) {
-                    nbBlocks += 1;
-                }
-                remainingText = remainingText.substring(match[0].length);
-                found = true;
-                break;
-            }
-        }
-        if (!found) {
-            remainingText = remainingText.substring(1);
-        }
-    }
-    return nbBlocks;
 }
 
 export const pythonForbiddenLists = function (includeBlocks: QuickalgoTaskIncludeBlocks, notionsList: NotionArborescence) {
