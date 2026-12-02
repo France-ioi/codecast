@@ -3,7 +3,7 @@
 import {Task} from '../task_types';
 import {hasBlockPlatform} from '../../stepper/platforms';
 
-let importedModules = {};
+let importedModules: {[name: string]: Promise<void>} = {};
 
 function importableModules(modulesPath) {
     // Wait to have modulesPath defined before executing the function
@@ -296,11 +296,10 @@ async function importModules(modulesList, modulesPath) {
         let moduleName = modulesList[iMod];
         let curModule = importableModulesList[moduleName];
         if(curModule) {
-            // Avoid importing the same module twice
-            if(importedModules[moduleName] === true) {
+            // Avoid importing the same module twice, but wait for an in-flight import
+            if(importedModules[moduleName]) {
+                await importedModules[moduleName];
                 continue;
-            } else {
-                importedModules[moduleName] = true;
             }
 
             let modClass = curModule.class ? curModule.class : 'module';
@@ -312,10 +311,15 @@ async function importModules(modulesList, modulesPath) {
             let modId = curModule.id ? curModule.id : moduleName;
             if(curModule.type == 'stylesheet') {
                 getStyle(modSrc, modId, modClass);
+                importedModules[moduleName] = Promise.resolve();
             } else {
-                await new Promise((resolve, reject) => {
+                importedModules[moduleName] = new Promise<void>((resolve, reject) => {
                     getScript(modSrc, modId, modClass, resolve, reject);
+                }).catch(e => {
+                    delete importedModules[moduleName];
+                    throw e;
                 });
+                await importedModules[moduleName];
             }
         } else {
             console.error("Module '"+moduleName+"' unknown.");
@@ -324,6 +328,7 @@ async function importModules(modulesList, modulesPath) {
 }
 
 let jsLibLoaded = null;
+let jsLibLoading: Promise<void> | null = null;
 
 let importedPlatformChunks: string[] = [];
 
@@ -351,17 +356,21 @@ export async function importPlatformModules(platform, modulesPath) {
         return;
     }
 
-    if (null !== jsLibLoaded) {
-        return;
-    }
-    jsLibLoaded = platform;
-
     const modulesToImport = {
         blockly: ['fonts-loader-1.0', 'acorn', 'acorn-walk', 'interpreter', 'blockly', 'blockly_blocks', 'blockly_javascript', 'blockly_python', 'blockly_fioi', 'quickAlgo_utils', 'quickAlgo_blockly_blocks', 'quickAlgo_blockly_interface', 'quickAlgo_i18n'],
         scratch: ['fonts-loader-1.0', 'acorn', 'acorn-walk', 'interpreter', 'scratch', 'scratch_blocks_common', 'scratch_blocks',  'blockly_javascript', 'blockly_python', 'blockly_fioi', 'scratch_fixes', 'scratch_procedures', 'quickAlgo_utils', 'quickAlgo_blockly_blocks', 'quickAlgo_blockly_interface', 'quickAlgo_i18n'],
     }
 
-    await importModules(modulesToImport[platform], modulesPath);
+    if (!jsLibLoading) {
+        jsLibLoaded = platform;
+        jsLibLoading = importModules(modulesToImport[platform], modulesPath).catch(e => {
+            jsLibLoaded = null;
+            jsLibLoading = null;
+            throw e;
+        });
+    }
+
+    await jsLibLoading;
 }
 
 export function getImportedPlatformChunks() {
@@ -429,6 +438,7 @@ function getScript(modSrc, modId, modClass, callback, reject) {
         }
     };
     script.onerror = () => {
+        script.parentNode?.removeChild(script);
         reject(`Unable to load module "${modId}" (${modSrc})`);
     }
 
