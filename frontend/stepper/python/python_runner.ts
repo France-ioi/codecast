@@ -529,6 +529,9 @@ mod.${className} = Sk.misceval.buildClass(mod, newClass${className}, "${classNam
 
         // Disable document library
         delete Sk.builtinFiles['files']['src/lib/document.js'];
+        // jseval/jsmillis let Python code run arbitrary JS (see issue #754)
+        delete Sk.builtins['jseval'];
+        delete Sk.builtins['jsmillis'];
 
         this.context.callCallback = this.noDelay.bind(this);
     }
