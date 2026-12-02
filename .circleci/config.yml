@@ -57,6 +57,27 @@ jobs:
           command: |
             cd bebras-modules
             git push -u origin master
+  test:
+    executor: node/default
+    steps:
+      - checkout
+      - run:
+          name: "Setup Node auth token"
+          command: |
+            echo "registry=https://registry.npmjs.org/" >> ~/.npmrc
+            echo "@france-ioi:registry=https://npm.pkg.github.com/" >> ~/.npmrc
+            echo "//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}" >> ~/.npmrc
+      - run:
+          name: "Fetch submodules"
+          command: git submodule update --init
+      - node/install-packages:
+          pkg-manager: yarn
+      - run:
+          name: "Copy config"
+          command: cp config.json.template config.json
+      - run:
+          name: "Tests"
+          command: yarn test
 
 workflows:
   deploy:
@@ -71,3 +92,4 @@ workflows:
           filters:
             branches:
               only: lib
+      - test
