@@ -1,16 +1,16 @@
 import React from 'react';
 import {useAppSelector} from '../hooks';
-import {isServerTask} from './task_types';
+import {isServerTask, TaskTestGroupType} from './task_types';
 import {selectTaskTests} from '../submission/submission_selectors';
 
 export function TaskExamples() {
     const task = useAppSelector(state => state.task.currentTask);
+    const taskTests = useAppSelector(selectTaskTests);
     if (!isServerTask(task)) {
         return null;
     }
 
-    const taskTests = useAppSelector(selectTaskTests);
-    const examples = taskTests.filter(test => test.data?.input);
+    const examples = taskTests.filter(test => TaskTestGroupType.User !== test.groupType && test.data?.input);
 
     return (
         <div style={{marginTop: 30}}>
