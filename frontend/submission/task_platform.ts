@@ -325,7 +325,9 @@ export function* makeServerSubmission(answer: TaskAnswer, answerToken: string, p
         },
         userTests: userTests.map(test => ({
             name: test.name,
-            input: test.data?.input ? test.data?.input : '',
+            // The input checker of the server expects the input to end with a newline, which
+            // the user may not have typed in the editor
+            input: test.data?.input ? test.data.input.replace(/([^\n])$/, '$1\n') : '',
             output: test.data?.output ? test.data?.output : '',
             clientId: test.id,
         })),
