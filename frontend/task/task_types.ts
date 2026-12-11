@@ -128,6 +128,7 @@ export interface QuickalgoTaskGridInfosNotLevelDependent {
     allowClientExecution?: boolean,
     codeHelpAdditionalContext?: string,
     showIfMutator?: boolean,
+    tutorial?: boolean,
 }
 
 export interface QuickalgoTaskGridInfos extends QuickalgoTaskGridInfosNotLevelDependent {

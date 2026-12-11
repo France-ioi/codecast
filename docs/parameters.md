@@ -135,6 +135,7 @@ Any parameter can be made level-specific, either by giving a value for each leve
 | **codeHelpAdditionalContext** | additional context given to the CodeHelp AI assistant |
 | **conceptViewer** | list all available notions for this task. Use `false` to disable it, or an array of notions |
 | **conceptViewerBaseUrl** | define the concept viewer base url |
+| **tutorial** | prefill the parameters for a tutorial task: `conceptViewer: false`, `documentationOpenByDefault` enabled only for the first available level, and, only when the task is opened in French, `taskStrings` renaming the instructions "more" / "less" buttons to "Aide" / "Fermer l'aide". The task can override each of these parameters (default value: false) |
 | **documentationOpenByDefault** | force the documentation to be open on the right side when the task opens (default value: false) |
 | **hideVariantsInDocumentation** | hide other variants of a block definition, when there are multiple argument lists for the same block (default value: false) |
 | **showViews** | enable or disable the view tabs layout (Exercice, Résoudre) (the default value depends on the library) |

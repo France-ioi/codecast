@@ -106,7 +106,7 @@ export function* convertServerTaskToCodecastFormat(task: TaskServer): Generator<
                 context: 'smart_contract',
                 importModules: ['smart_contract_config'],
                 showLabels: true,
-                conceptViewer: true,
+                conceptViewer: !window.taskData?.gridInfos?.tutorial,
                 tabsEnabled: true,
                 includeBlocks: {
                     groupByCategory: true,
@@ -130,7 +130,7 @@ export function* convertServerTaskToCodecastFormat(task: TaskServer): Generator<
                 context: 'printer',
                 importModules: [],
                 showLabels: true,
-                conceptViewer: true,
+                conceptViewer: !window.taskData?.gridInfos?.tutorial,
                 tabsEnabled: true,
                 // maxInstructions: {
                 //     easy: 20,
