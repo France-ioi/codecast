@@ -22,7 +22,7 @@ export function SmartContractStorage() {
             </p>
             <ul>
                 {storageVariables.map(({name, type}) =>
-                    <li key={name}><code>{name}</code> should be a {type}{levelGridInfos.taskStrings?.storageDescription[name] ? ': ' + levelGridInfos.taskStrings?.storageDescription[name] : ''}</li>
+                    <li key={name}><code>{name}</code> should be a {type}{levelGridInfos.taskStrings?.storageDescription?.[name] ? ': ' + levelGridInfos.taskStrings?.storageDescription?.[name] : ''}</li>
                 )}
             </ul>
         </div>

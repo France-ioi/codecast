@@ -21,6 +21,7 @@ import OpenCvFixture from './fixtures/test_opencv';
 import {TaskLevelName} from "./platform/platform_slice";
 import {isLocalStorageEnabled} from "../common/utils";
 import {BlocksUsage, QuickalgoLibraryInfos, QuickalgoTaskIncludeBlocks, Task, TaskState, TaskTest} from './task_types';
+import {applyTutorialDefaults} from './tutorial';
 
 const availableTasks = {
     robot: SokobanFixture,
@@ -85,14 +86,14 @@ export const taskSlice = createSlice({
     reducers: {
         currentTaskChangePredefined(state, action: PayloadAction<string>) {
             if (action.payload in availableTasks) {
-                state.currentTask = availableTasks[action.payload];
+                state.currentTask = applyTutorialDefaults(availableTasks[action.payload], window.stringsLanguage);
             } else {
                 state.currentTask = availableTasks.robot;
             }
             state.previousTestId = null;
         },
         currentTaskChange(state, action: PayloadAction<{task: Task|null, keepCurrentTestId?: boolean}>) {
-            state.currentTask = action.payload.task;
+            state.currentTask = applyTutorialDefaults(action.payload.task, window.stringsLanguage);
             if (!action.payload.keepCurrentTestId) {
                 state.previousTestId = null;
                 state.currentTestId = null;
