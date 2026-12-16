@@ -17,7 +17,7 @@ import {CursorPoint, CursorPosition} from '../task/layout/actionTypes';
 import {ComputedSourceHighlight, SourceHighlightRange} from '../stepper';
 import {getMessage} from '../lang/messages';
 import {callPlatformLog} from '../submission/submission_actions';
-import {AI_PROTECTION_CLIPBOARD_KEY} from '../utils/ai_protection';
+import {AI_PROTECTION_CLIPBOARD_KEY, selectAiProtectionOptions} from '../utils/ai_protection';
 
 export interface EditorProps {
     name?: string,
@@ -99,7 +99,7 @@ export function Editor(props: EditorProps) {
     const availableBlocks = useAppSelector(state => context && 'text' !== props.mode ? getContextBlocksDataSelector({state, context}) : null);
     const zoomLevel = useAppSelector(state => state.layout.zoomLevel);
     const contextStrings = useAppSelector(state => state.task.contextStrings);
-    const aiProtectionOptions = useAppSelector(state => state.task.currentTask?.gridInfos?.aiProtection ?? {});
+    const aiProtectionOptions = useAppSelector(selectAiProtectionOptions);
 
     const refEditor = useRef(null);
     const batchEdits = useRef([]);

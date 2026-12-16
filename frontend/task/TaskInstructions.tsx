@@ -18,7 +18,7 @@ import {CursorPoint, CursorPosition} from './layout/actionTypes';
 import {quickAlgoLibraries} from './libs/quick_algo_libraries_model';
 import {simulationInstance} from './instructions/animation';
 import {getMessage} from '../lang/messages';
-import {AiProtectionContext, AiProtectionStatus} from '../utils/ai_protection';
+import {AiProtectionContext, AiProtectionStatus, selectAiProtectionOptions} from '../utils/ai_protection';
 import {callPlatformLog} from '../submission/submission_actions';
 
 export interface TaskInstructionsProps {
@@ -44,7 +44,7 @@ export function TaskInstructions(props: TaskInstructionsProps) {
     const currentTask = useAppSelector(state => state.task.currentTask);
     const aiProtectionStatus = useContext(AiProtectionContext);
     const instructionsRef = useRef<HTMLDivElement>(null);
-    const aiProtectionOptions = useAppSelector(state => state.task.currentTask?.gridInfos?.aiProtection ?? {});
+    const aiProtectionOptions = useAppSelector(selectAiProtectionOptions);
 
     const toggleTaskInstructions = () => {
         if (documentationOpen) {

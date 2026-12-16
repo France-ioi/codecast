@@ -3,6 +3,8 @@ import {useAppSelector} from '../hooks';
 import { createContext } from 'react';
 import {callPlatformLog} from '../submission/submission_actions';
 import {useDispatch} from 'react-redux';
+import {AppStore} from '../store';
+import {AIProtectionOptions} from '../task/task_types';
 
 export enum AiProtectionStatus {
     Ok = 'ok',
@@ -14,6 +16,14 @@ export const AiProtectionContext = createContext(AiProtectionStatus.Ok);
 
 const AI_PROTECTION_CHECK_FOCUS_INTERVAL = 200; // ms
 export const AI_PROTECTION_CLIPBOARD_KEY = 'aiProtectionClipboard';
+
+// Shared constant fallback: returning a fresh `{}` from a selector would give a new reference on
+// every call, forcing a re-render on every store update and re-running every effect depending on it.
+const NO_AI_PROTECTION_OPTIONS: AIProtectionOptions = Object.freeze({});
+
+export function selectAiProtectionOptions(state: AppStore): AIProtectionOptions {
+    return state.task.currentTask?.gridInfos?.aiProtection ?? NO_AI_PROTECTION_OPTIONS;
+}
 
 // SHA-256 of the bypass code, kept as a hash so the code can't be recovered by reading the source.
 const AI_PROTECTION_BYPASS_CODE_HASH = 'd4d58d4b8edc0fb2a897a678705052b8d543e924005bd33a751f69c31b4f84e8';
@@ -79,7 +89,7 @@ export function useAiProtection(): AiProtectionStatus {
     const [bypass, setBypass] = useState(false);
     const dispatch = useDispatch();
 
-    const aiProtectionOptions = useAppSelector(state => state.task.currentTask?.gridInfos?.aiProtection ?? {});
+    const aiProtectionOptions = useAppSelector(selectAiProtectionOptions);
     const fullScreenActive = useAppSelector(state => state.fullscreen.active);
 
     const handleContextMenu = e => {
@@ -209,7 +219,7 @@ export function useAiProtection(): AiProtectionStatus {
                 document.removeEventListener('cut', handleCut);
             }
 
-            window.removeEventListener("keydown", handleUserKeyPress);
+            window.removeEventListener('keypress', handleUserKeyPress);
 
             if (aiProtectionOptions.logDevTools) {
                 document.removeEventListener('keydown', handleDevToolsShortcut);
