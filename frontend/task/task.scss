@@ -639,6 +639,11 @@ html:not([active-view="task"]):not([active-view="solution"]) {
       margin-bottom: 1rem !important;
     }
   }
+
+  img {
+    max-width: 100%;
+    height: auto;
+  }
 }
 
 pre, #app .ace_editor, .stack-view, .subtitles-band-frame {
