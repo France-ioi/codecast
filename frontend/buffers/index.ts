@@ -26,7 +26,7 @@ user interaction change the view.
 
 */
 
-import {call, put, takeEvery, takeLatest} from 'typed-redux-saga';
+import {call, put, race, take, takeEvery, takeLatest} from 'typed-redux-saga';
 import {
     compressRange,
     createEmptyBufferState,
@@ -85,7 +85,7 @@ import {getDefaultSourceCode} from '../task/utils';
 import {submissionChangeCurrentSubmissionId} from '../submission/submission_slice';
 import {createQuickalgoLibrary} from '../task/libs/quickalgo_library_factory';
 import {quickAlgoLibraries} from '../task/libs/quick_algo_libraries_model';
-import {importPlatformModules, isBlockPlatformImported} from '../task/libs/import_modules';
+import {importPlatformModules, isBlocklyOrScratchImported} from '../task/libs/import_modules';
 import {TaskAnswer} from '../task/task_types';
 import {selectAnswer} from '../task/selectors';
 import {RECORDING_FORMAT_VERSION} from '../version';
@@ -154,8 +154,17 @@ export interface BufferChangePlatformParameters {
 }
 
 export function* changeBufferPlatform({bufferName, platform, document, askConfirmation}: BufferChangePlatformParameters) {
+    // Nothing is changed before the import, so that the buffer stays as it is if it fails
+    const imported = yield* call(importBlockPlatformIfNecessary, platform);
+
     let state = yield* appSelect();
     const bufferState = state.buffers.buffers[bufferName];
+    // The tab may have been closed during the import. A given document is put in the buffer even if the import
+    // has failed, otherwise the previous code would stay there and be taken for this document
+    if (!bufferState || (!imported && !document)) {
+        return;
+    }
+
     const currentPlatform = bufferState.platform;
     // The code of a text platform cannot be converted into blocks, and the other way around,
     // so it has to be erased when the buffer changes from one kind of platform to the other
@@ -176,7 +185,7 @@ export function* changeBufferPlatform({bufferName, platform, document, askConfir
     yield* put(bufferInit({buffer: bufferName, platform}));
 
     const activeBufferName = yield* appSelect(state => state.buffers.activeBufferName);
-    if (codeErased && bufferName === activeBufferName) {
+    if (imported && codeErased && bufferName === activeBufferName) {
         // Recreate the library for the new platform, it loads the Blockly helper that a block
         // platform needs and it gives the context on which the default source code depends
         yield* call(createQuickalgoLibrary);
@@ -196,9 +205,9 @@ export function* changeBufferPlatform({bufferName, platform, document, askConfir
 
 // Blockly is not loaded when the page has started with a text platform. Returns false if it can't be loaded.
 // When it's already loaded, this must not wait at all: the callers rely on running synchronously
-function* importBlockPlatformIfNecessary(platform: CodecastPlatform): Generator<any, boolean> {
+export function* importBlockPlatformIfNecessary(platform: CodecastPlatform): Generator<any, boolean> {
     const preload = yield* appSelect(state => state.options.preload);
-    if (!hasBlockPlatform(platform) || preload || isBlockPlatformImported()) {
+    if (!hasBlockPlatform(platform) || preload || isBlocklyOrScratchImported()) {
         return true;
     }
 
@@ -220,11 +229,22 @@ function* importBlockPlatformIfNecessary(platform: CodecastPlatform): Generator<
 function* changePlatformSaga(platform: CodecastPlatform) {
     // Import the platform before changing anything, so that the current tab and its library keep
     // working in the meantime, and stay in place if the import fails
-    const imported = yield* call(importBlockPlatformIfNecessary, platform);
+    const initialState: AppStore = yield* appSelect();
+    const tabOfPlatform = platform === selectActiveBufferPlatform(initialState) ? initialState.buffers.activeBufferName : null;
+    const {imported, tabClosed} = yield* race({
+        imported: call(importBlockPlatformIfNecessary, platform),
+        tabClosed: take(action => bufferRemove.match(action) && tabOfPlatform === action.payload),
+    });
 
     const state: AppStore = yield* appSelect();
     if (platform !== state.options.platform) {
         // The user has chosen another platform during the import
+        return;
+    }
+
+    if (tabClosed) {
+        // The platform was only changed by displaying this tab: use the one of the tab displayed instead
+        yield* put({type: CommonActionTypes.PlatformChanged, payload: {platform: selectActiveBufferPlatform(state)}});
         return;
     }
 
