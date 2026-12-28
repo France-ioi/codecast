@@ -85,6 +85,7 @@ import {getDefaultSourceCode} from '../task/utils';
 import {submissionChangeCurrentSubmissionId} from '../submission/submission_slice';
 import {createQuickalgoLibrary} from '../task/libs/quickalgo_library_factory';
 import {quickAlgoLibraries} from '../task/libs/quick_algo_libraries_model';
+import {importPlatformModules, isBlockPlatformImported} from '../task/libs/import_modules';
 import {TaskAnswer} from '../task/task_types';
 import {selectAnswer} from '../task/selectors';
 import {RECORDING_FORMAT_VERSION} from '../version';
@@ -193,11 +194,48 @@ export function* changeBufferPlatform({bufferName, platform, document, askConfir
     }
 }
 
+// Blockly is not loaded when the page has started with a text platform. Returns false if it can't be loaded.
+// When it's already loaded, this must not wait at all: the callers rely on running synchronously
+function* importBlockPlatformIfNecessary(platform: CodecastPlatform): Generator<any, boolean> {
+    const preload = yield* appSelect(state => state.options.preload);
+    if (!hasBlockPlatform(platform) || preload || isBlockPlatformImported()) {
+        return true;
+    }
+
+    try {
+        yield* call(importPlatformModules, platform, window.modulesPath);
+    } catch (e) {
+        console.error(e);
+        yield* put(stepperDisplayError(getMessage('PLATFORM_RELOAD').format({platform: platformsList[platform].name})));
+
+        return false;
+    }
+
+    return true;
+}
+
 // The user works with one tab per language (or several when tabs are enabled), so when the language
 // of the platform changes we display the tab of this language: an existing one if there is already
 // one, otherwise the current tab if it is still empty, otherwise a new tab
 function* changePlatformSaga(platform: CodecastPlatform) {
+    // Import the platform before changing anything, so that the current tab and its library keep
+    // working in the meantime, and stay in place if the import fails
+    const imported = yield* call(importBlockPlatformIfNecessary, platform);
+
     const state: AppStore = yield* appSelect();
+    if (platform !== state.options.platform) {
+        // The user has chosen another platform during the import
+        return;
+    }
+
+    if (!imported) {
+        const activeBufferPlatform = selectActiveBufferPlatform(state);
+        if (platform !== activeBufferPlatform) {
+            yield* put({type: CommonActionTypes.PlatformChanged, payload: {platform: activeBufferPlatform, reloadTask: false}});
+        }
+        return;
+    }
+
     const activeBufferName = state.buffers.activeBufferName;
     if (null === activeBufferName) {
         return;
@@ -333,6 +371,12 @@ function* createBufferFromSubmission(submissionId: number) {
 }
 
 function* syncBlocklyHelperForActiveBuffer() {
+    const platform = yield* appSelect(selectActiveBufferPlatform);
+    if (!hasBlockPlatform(platform) || !(yield* call(importBlockPlatformIfNecessary, platform))) {
+        return;
+    }
+
+    // The active buffer and the context may have changed during the import
     const state: AppStore = yield* appSelect();
     if (!hasBlockPlatform(selectActiveBufferPlatform(state))) {
         return;

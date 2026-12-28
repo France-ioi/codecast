@@ -120,7 +120,7 @@ import {
     bufferResetDocument, buffersInitialState
 } from '../buffers/buffers_slice';
 import {getTaskHintsSelector} from './instructions/instructions';
-import {selectSourceBuffers} from '../buffers/buffer_selectors';
+import {selectActiveBufferPlatform, selectSourceBuffers} from '../buffers/buffer_selectors';
 import {callPlatformLog, callPlatformValidate, submissionCancel} from '../submission/submission_actions';
 import {
     changeBufferPlatform,
@@ -630,10 +630,13 @@ function* taskChangeLevelSaga({payload}: ReturnType<typeof taskChangeLevel>) {
     let newLevelAnswer = yield* appSelect(state => state.platform.levels[newLevel].answer);
     log.getLogger('task').debug('new level answer', newLevelAnswer);
     if (!newLevelAnswer || isEmptyDocument(newLevelAnswer.document)) {
+        // The context has been created for the active buffer. Its platform is not the one of the user
+        // yet when they have just chosen a platform that is still being imported
+        const contextPlatform = yield* appSelect(selectActiveBufferPlatform);
         newLevelAnswer = {
             version: RECORDING_FORMAT_VERSION,
-            document: yield* call(getDefaultSourceCode, currentPlatform),
-            platform: currentPlatform,
+            document: yield* call(getDefaultSourceCode, contextPlatform),
+            platform: contextPlatform,
         }
     }
 
