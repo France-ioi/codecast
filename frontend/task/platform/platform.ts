@@ -355,7 +355,7 @@ function* backwardCompatibilityConvert(answer: any): Generator<any, TaskAnswer, 
     }
 }
 
-export function* canReloadAnswer(answer: TaskAnswer) {
+function* isAnswerAccepted(answer: TaskAnswer) {
     if (!answer) {
         return false;
     }
@@ -372,11 +372,40 @@ export function* canReloadAnswer(answer: TaskAnswer) {
         return false;
     }
 
-    if (!state.options.preload) {
+    return true;
+}
+
+function* importAnswerPlatform(answer: TaskAnswer) {
+    const preload = yield* appSelect(state => state.options.preload);
+    if (!preload) {
         yield* call(importPlatformModules, answer.platform, window.modulesPath);
     }
+}
+
+export function* canReloadAnswer(answer: TaskAnswer) {
+    if (!(yield* call(isAnswerAccepted, answer))) {
+        return false;
+    }
+
+    yield* call(importAnswerPlatform, answer);
 
     return true;
+}
+
+// Returns the error if the platform of the answer can't be loaded. The answer must be reloaded all the same,
+// otherwise the task would later send back to the platform another code, or nothing, in place of this answer
+function* checkReloadedAnswer(answer: TaskAnswer, rawAnswer: string) {
+    if (!(yield* call(isAnswerAccepted, answer))) {
+        throw new Error("This answer is not accepted: " + rawAnswer)
+    }
+
+    try {
+        yield* call(importAnswerPlatform, answer);
+    } catch (e) {
+        return e;
+    }
+
+    return null;
 }
 
 function* taskGetHistoryEventSaga ({payload: {options, success, error}}: ReturnType<typeof taskGetHistoryEvent>) {
@@ -417,6 +446,7 @@ function* taskReloadAnswerEventSaga ({payload: {answer, success, error, options}
         // another answer: save it now, it may not have been saved yet because of the throttling
         yield* call(saveEditors);
 
+        let importError = null;
         const taskLevels = yield* appSelect(state => state.platform.levels);
         if (taskLevels && Object.keys(taskLevels).length && answer) {
             const currentLevel = yield getTaskLevel();
@@ -431,15 +461,17 @@ function* taskReloadAnswerEventSaga ({payload: {answer, success, error, options}
                     continue;
                 }
                 convertedAnswer[level] = yield* call(backwardCompatibilityConvert, answerObject[level]);
-                if (!(yield* call(canReloadAnswer, convertedAnswer[level]))) {
-                    throw new Error("This answer is not accepted: " + answer)
-                }
+                importError = (yield* call(checkReloadedAnswer, convertedAnswer[level], answer)) ?? importError;
 
                 yield* put(platformSaveAnswer({level, answer: convertedAnswer[level]}));
                 if (level === currentLevel) {
                     yield* put(platformAnswerLoaded(convertedAnswer[level]));
                     yield* put(platformTaskRefresh());
                 }
+            }
+
+            if (importError) {
+                throw importError;
             }
 
             const currentTask = yield* appSelect(state => state.task.currentTask);
@@ -456,12 +488,14 @@ function* taskReloadAnswerEventSaga ({payload: {answer, success, error, options}
             const parsedAnswer = JSON.parse(answer);
             if ('number' !== typeof parsedAnswer) {
                 const answerObject = yield* call(backwardCompatibilityConvert, parsedAnswer);
-                if (!(yield* call(canReloadAnswer, answerObject))) {
-                    throw new Error("This answer is not accepted: " + answer)
-                }
+                importError = yield* call(checkReloadedAnswer, answerObject, answer);
 
                 yield* put(platformAnswerLoaded(answerObject));
                 yield* put(platformTaskRefresh());
+
+                if (importError) {
+                    throw importError;
+                }
             }
         }
 

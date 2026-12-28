@@ -154,18 +154,25 @@ export interface BufferChangePlatformParameters {
 }
 
 export function* changeBufferPlatform({bufferName, platform, document, askConfirmation}: BufferChangePlatformParameters) {
-    // Nothing is changed before the import, so that the buffer stays as it is if it fails
+    const previousPlatform = yield* appSelect(state => state.buffers.buffers[bufferName].platform);
+    if (document) {
+        // A given document is put in the buffer at once, and stays there even if the import below fails:
+        // otherwise the previous code could be saved in place of this document
+        yield* put(bufferInit({buffer: bufferName, platform}));
+        yield* put(bufferResetDocument({buffer: bufferName, document}));
+    }
+
+    // Without document, nothing is changed before the import, so that the buffer stays as it is if it fails
     const imported = yield* call(importBlockPlatformIfNecessary, platform);
 
     let state = yield* appSelect();
     const bufferState = state.buffers.buffers[bufferName];
-    // The tab may have been closed during the import. A given document is put in the buffer even if the import
-    // has failed, otherwise the previous code would stay there and be taken for this document
+    // The tab may have been closed during the import
     if (!bufferState || (!imported && !document)) {
         return;
     }
 
-    const currentPlatform = bufferState.platform;
+    const currentPlatform = document ? previousPlatform : bufferState.platform;
     // The code of a text platform cannot be converted into blocks, and the other way around,
     // so it has to be erased when the buffer changes from one kind of platform to the other
     const codeErased = hasBlockPlatform(currentPlatform) !== hasBlockPlatform(platform);
