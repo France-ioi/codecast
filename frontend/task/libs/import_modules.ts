@@ -329,6 +329,7 @@ async function importModules(modulesList, modulesPath) {
 
 let jsLibLoaded = null;
 let jsLibLoading: Promise<void> | null = null;
+let jsLibReady = false;
 
 let importedPlatformChunks: string[] = [];
 
@@ -371,6 +372,13 @@ export async function importPlatformModules(platform, modulesPath) {
     }
 
     await jsLibLoading;
+    jsLibReady = true;
+}
+
+// Unlike getJsLibLoaded, which is set as soon as the import starts, this waits for all scripts to be there.
+// Only one of Blockly and Scratch can be imported in a page, this doesn't tell which one
+export function isBlocklyOrScratchImported() {
+    return jsLibReady;
 }
 
 export function getImportedPlatformChunks() {

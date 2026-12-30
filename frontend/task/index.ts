@@ -6,7 +6,7 @@ import {
 } from "./utils";
 import {Bundle} from "../linker";
 import {ActionTypes as RecorderActionTypes} from "../recorder/actionTypes";
-import {all, call, cancel, cancelled, fork, put, take, takeEvery, takeLatest} from "typed-redux-saga";
+import {all, call, cancel, cancelled, fork, put, race, take, takeEvery, takeLatest} from "typed-redux-saga";
 import {delay} from "../player/sagas";
 import {getRecorderState} from "../recorder/selectors";
 import {AppStore} from "../store";
@@ -120,10 +120,11 @@ import {
     bufferResetDocument, buffersInitialState
 } from '../buffers/buffers_slice';
 import {getTaskHintsSelector} from './instructions/instructions';
-import {selectSourceBuffers} from '../buffers/buffer_selectors';
+import {selectActiveBufferPlatform, selectSourceBuffers} from '../buffers/buffer_selectors';
 import {callPlatformLog, callPlatformValidate, submissionCancel} from '../submission/submission_actions';
 import {
     changeBufferPlatform,
+    importBlockPlatformIfNecessary,
     createSourceBufferFromBufferParameters,
     createSourceBufferFromDocument,
     denormalizeBufferFromAnswer,
@@ -586,7 +587,33 @@ function* loadPlatformAnswer(answer: TaskAnswer) {
     }
 }
 
+// Changing level runs the answers of all levels and recreates the context for the active buffer. Returns false
+// if one of them needs a block platform that can't be loaded, or if another level is chosen in the meantime
+function* importBlockPlatformForLevelChange() {
+    const state = yield* appSelect();
+    const blockPlatform = [
+        selectActiveBufferPlatform(state),
+        ...Object.values(state.platform.levels).map(({answer}) => answer?.platform),
+    ].find(platform => platform && hasBlockPlatform(platform));
+    if (!blockPlatform) {
+        return true;
+    }
+
+    const {imported} = yield* race({
+        imported: call(importBlockPlatformIfNecessary, blockPlatform),
+        otherLevelChosen: take(taskChangeLevel),
+    });
+
+    return !!imported;
+}
+
 function* taskChangeLevelSaga({payload}: ReturnType<typeof taskChangeLevel>) {
+    // Stay on the current level if the import fails: once the level has changed, the code of the editor
+    // is saved as the answer of the new level, so it would overwrite an answer that can't be displayed
+    if (!(yield* call(importBlockPlatformForLevelChange))) {
+        return;
+    }
+
     const state = yield* appSelect();
     const currentLevel = state.task.currentLevel;
     const newLevel = payload.level;
@@ -630,10 +657,13 @@ function* taskChangeLevelSaga({payload}: ReturnType<typeof taskChangeLevel>) {
     let newLevelAnswer = yield* appSelect(state => state.platform.levels[newLevel].answer);
     log.getLogger('task').debug('new level answer', newLevelAnswer);
     if (!newLevelAnswer || isEmptyDocument(newLevelAnswer.document)) {
+        // The context has been created for the active buffer. Its platform is not the one of the user
+        // yet when they have just chosen a platform that is still being imported
+        const contextPlatform = yield* appSelect(selectActiveBufferPlatform);
         newLevelAnswer = {
             version: RECORDING_FORMAT_VERSION,
-            document: yield* call(getDefaultSourceCode, currentPlatform),
-            platform: currentPlatform,
+            document: yield* call(getDefaultSourceCode, contextPlatform),
+            platform: contextPlatform,
         }
     }
 

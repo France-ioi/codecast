@@ -91,6 +91,9 @@ export function* createQuickalgoLibrary(platformAlreadyChanged: boolean = false)
 
     yield* call(loadFonts, state.options.theme, currentTask);
 
+    // Another call may have created a context during the imports above
+    quickAlgoLibraries.unloadContext(state.environment);
+
     // Reset fully local strings when creating a new context to avoid keeping strings from an other language
     window.languageStrings = {};
     window.currentPlatform = platform;
